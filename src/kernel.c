@@ -272,6 +272,7 @@ void term_exec(void){
   else if(!strcmp(c,"whoami")) term_print(security_uid()<0?"not logged in":(security_uid()==0?"admin":"guest"));
   else if(!strcmp(c,"login")) term_print(security_login("admin","dhara")==0?"logged in as admin":"login failed");
   else if(!strcmp(c,"count")){ char b[64]; strcpy(b,"counter "); itoa(bg_counter,b+8,10); term_print(b); }
+  else if(!strcmp(c,"user")){ char b[64]; strcpy(b,"ring3 ticks "); itoa(user_test(),b+12,10); term_print(b); }
   else if(!strcmp(c,"clear")) term_lines=0;
   else if(c[0]) term_print("unknown command, type help");
   term_len=0; term_buf[0]=0;

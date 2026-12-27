@@ -5,7 +5,7 @@ static inline void io_wait(void){outb_(0x80,0);}
 
 struct gdt_entry{uint16_t limit_low,base_low;uint8_t base_mid,access,gran,base_high;}__attribute__((packed));
 struct gdt_ptr{uint16_t limit;uint32_t base;}__attribute__((packed));
-static struct gdt_entry gdt[5];
+static struct gdt_entry gdt[6];
 static struct gdt_ptr gp;
 static void gdt_set(int i,uint32_t base,uint32_t limit,uint8_t access,uint8_t gran){
  gdt[i].base_low=base&0xFFFF;gdt[i].base_mid=(base>>16)&0xFF;gdt[i].base_high=(base>>24)&0xFF;
@@ -72,3 +72,34 @@ static void timer_init(void){ // PIT 100 Hz
  outb_(0x43,0x36);outb_(0x40,div&0xFF);outb_(0x40,(div>>8)&0xFF);
 }
 void cpu_init(void){gdt_init();idt_init();timer_init();__asm__ volatile("sti");}
+void idt_set_user(int i,uint32_t base){idt_set(i,base);idt[i].flags=0xEE;}
+struct tss{uint32_t prev,esp0,ss0,esp1,ss1,esp2,ss2,cr3,eip,eflags,eax,ecx,edx,ebx,esp,ebp,esi,edi,es,cs,ss,ds,fs,gs,ldt;uint16_t trap,iomap;}__attribute__((packed));
+static struct tss tss;
+uint32_t k_esp;
+static uint8_t user_stack[8192] __attribute__((aligned(16)));
+volatile uint32_t user_result;
+static void user_prog(void){
+ int t;__asm__ volatile("int $0x80":"=a"(t):"a"(2));
+ user_result=t;
+ __asm__ volatile("int $0x80"::"a"(4));
+ for(;;){}
+}
+void user_exit(void){
+ __asm__ volatile("mov $0x10,%%ax\n mov %%ax,%%ds\n mov %%ax,%%es\n mov %%ax,%%fs\n mov %%ax,%%gs\n mov k_esp,%%esp\n pop %%ebp\n pop %%edi\n pop %%esi\n pop %%ebx\n pop %%ebp\n sti\n ret":::"eax","memory");
+}
+int user_test(void){
+ tss.ss0=0x10;tss.iomap=sizeof(tss);
+ gdt_set(5,(uint32_t)&tss,sizeof(tss)-1,0x89,0x00);
+ gp.limit=sizeof(gdt)-1;
+ __asm__ volatile("lgdt %0"::"m"(gp));
+ __asm__ volatile("mov $0x28,%%ax\n ltr %%ax":::"eax");
+ __asm__ volatile(
+  "push %%ebx\n push %%esi\n push %%edi\n push %%ebp\n"
+  "mov %%esp,k_esp\n"
+  "mov %%esp,%0\n"
+  "push $0x23\n push %1\n push $0x202\n push $0x1B\n push %2\n"
+  "mov $0x23,%%ax\n mov %%ax,%%ds\n mov %%ax,%%es\n mov %%ax,%%fs\n mov %%ax,%%gs\n"
+  "iret\n"
+  :"=m"(tss.esp0):"r"((uint32_t)(user_stack+sizeof(user_stack))),"r"((uint32_t)user_prog):"eax","memory");
+ return user_result;
+}

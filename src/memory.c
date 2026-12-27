@@ -64,7 +64,7 @@ void kfree(void *ptr){
 static uint32_t page_dir[1024] __attribute__((aligned(4096)));
 void paging_init(void){
  for(int i=0;i<1024;i++)
-  page_dir[i]=(i*0x400000)|0x83;
+  page_dir[i]=(i*0x400000)|0x87;
  uint32_t cr4;
  __asm__ volatile("mov %%cr4,%0":"=r"(cr4));
  cr4|=0x10;

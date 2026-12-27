@@ -9,6 +9,7 @@ int syscall_handler(int n,int a,int b,int c){
   case SYS_GETPID:{struct task *t=process_current();return t?t->pid:-1;}
   case SYS_TICKS:return timer_ticks();
   case SYS_TASKCOUNT:return sched_task_count();
+  case SYS_EXIT:user_exit();return 0;
   default:return -1;
  }
 }
@@ -22,4 +23,4 @@ __attribute__((naked)) static void syscall_stub(void){
   "iret\n"
  );
 }
-void syscall_init(void){idt_set(0x80,(uint32_t)syscall_stub);}
+void syscall_init(void){idt_set_user(0x80,(uint32_t)syscall_stub);}
