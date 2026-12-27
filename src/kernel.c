@@ -1,5 +1,7 @@
 #include "syscall.h"
 #include "security.h"
+#include "libc.h"
+#include "memory.h"
 #include "scheduler.h"
 #include "process.h"
 #include "fs.h"
@@ -29,7 +31,8 @@ int old_cursor_x=0, old_cursor_y=0;
 int mouse_x, mouse_y; int app_open=0; int start_open=0;
 int win_x, win_y; int dragging=0; int drag_dx=0, drag_dy=0;
 char notes_buf[512]; int notes_len=0;
-char url_buf[64]; int url_len=0; int typing_in=0; // 0=none, 1=notes, 2=url
+char url_buf[64]; int url_len=0; int typing_in=0;
+char term_buf[64]; int term_len=0; char term_out[12][64]; int term_lines=0; // 0=none, 1=notes, 2=url
 int hover_icon=0;
 int win_anim=10;
 int wall_t=0; int wall_tick=0;
@@ -221,7 +224,7 @@ void draw_taskbar(){
   draw_clock();
 }
 
-void draw_desktop(){ draw_icon(40,40,"Files",0x2196F3); draw_icon(40,160,"Browser",0x4CAF50); draw_icon(40,280,"Notes",0xFFC107); draw_icon(40,400,"About",0x9C27B0); draw_icon(40,520,"Calc",0xFF5722); draw_icon(40,640,"Paint",0xE91E63); }
+void draw_desktop(){ draw_icon(40,40,"Files",0x2196F3); draw_icon(40,160,"Browser",0x4CAF50); draw_icon(40,280,"Notes",0xFFC107); draw_icon(40,400,"About",0x9C27B0); draw_icon(40,520,"Terminal",0x263238); draw_icon(40,640,"Paint",0xE91E63); }
 void draw_cursor(){ draw_clock(); save_cursor_bg(mouse_x, mouse_y);
   int x=mouse_x, y=mouse_y;
   for(int i=0;i<20;i++){ for(int j=0;j<3;j++) put_pixel(x+j, y+i, 0x000000); put_pixel(x+1, y+i, 0xFFFFFF); }
@@ -238,6 +241,35 @@ void draw_start_menu(){
   draw_text(mx+15,my+75,"Notes",0x000000,1);
   draw_text(mx+15,my+105,"About",0x000000,1);
   draw_text(mx+15,my+140,"Shutdown",0xFF0000,1);
+}
+
+void term_print(const char *t){
+  if(term_lines>=12){ for(int i=1;i<12;i++) strcpy(term_out[i-1],term_out[i]); term_lines=11; }
+  strncpy(term_out[term_lines],t,63); term_out[term_lines][63]=0; term_lines++;
+}
+void term_exec(void){
+  char *c=term_buf;
+  if(!strcmp(c,"help")) term_print("help ls cat ps mem ticks whoami clear");
+  else if(!strcmp(c,"ls")){
+    int n=0;
+    for(int i=0;i<FS_MAX_FILES;i++){ struct fs_file *f=fs_list(i); if(f){ term_print(f->name); n++; } }
+    if(!n) term_print("no files");
+  }
+  else if(!strncmp(c,"cat ",4)){
+    static char buf[512]; int r=fs_read(c+4,buf,511);
+    if(r<0) term_print("not found"); else { buf[r]=0; term_print(buf); }
+  }
+  else if(!strcmp(c,"ps")){
+    struct task *t=process_table();
+    for(int i=0;i<MAX_TASKS;i++) if(t[i].state==TASK_READY||t[i].state==TASK_RUNNING) term_print(t[i].name);
+  }
+  else if(!strcmp(c,"mem")){ char b[64]; strcpy(b,"free pages "); itoa(pmm_free_pages(),b+11,10); term_print(b); }
+  else if(!strcmp(c,"ticks")){ char b[64]; strcpy(b,"ticks "); itoa(syscall0(SYS_TICKS),b+6,10); term_print(b); }
+  else if(!strcmp(c,"whoami")) term_print(security_uid()<0?"not logged in":(security_uid()==0?"admin":"guest"));
+  else if(!strcmp(c,"login")) term_print(security_login("admin","dhara")==0?"logged in as admin":"login failed");
+  else if(!strcmp(c,"clear")) term_lines=0;
+  else if(c[0]) term_print("unknown command, type help");
+  term_len=0; term_buf[0]=0;
 }
 void draw_window(){
   if(!app_open) return;
@@ -258,7 +290,7 @@ void draw_window(){
   fill_rect(wx,wy,ww,wh,0xF7F7FA);
   fill_rect(wx,wy,ww,36,0x1E1E38);
   fill_rect(wx,wy+36,ww,1,0xFF2E9E);
-  char *title="App"; if(app_open==1) title="Files"; if(app_open==2) title="Browser"; if(app_open==3) title="Notes"; if(app_open==4) title="About";
+  char *title="App"; if(app_open==1) title="Files"; if(app_open==2) title="Browser"; if(app_open==3) title="Notes"; if(app_open==4) title="About"; if(app_open==5) title="Terminal";
   draw_text(wx+15,wy+10,title,0xFFFFFF,1);
   draw_text(wx+ww-30,wy+10,"X",0xFFFFFF,1);
   if(win_anim<10) return; // khul raha hai abhi
@@ -300,6 +332,11 @@ void draw_window(){
     draw_text(wx+20,wy+135,"Made by Subhojyoti",0x000000,1);
     draw_text(wx+20,wy+160,"C + Assembly, No Linux",0x000000,1);
     draw_text(wx+20,wy+185,"Mouse + Keyboard + Apps",0x000000,1);
+  } else if(app_open==5){
+    fill_rect(wx+20,wy+50,460,240,0x0A0A14);
+    for(int i=0;i<term_lines;i++) draw_text(wx+30,wy+60+i*18,term_out[i],0x00FF88,1);
+    char line[70]; strcpy(line,"> "); strcat(line,term_buf);
+    draw_text(wx+30,wy+300,line,0x000000,1);
   }
 }
 void draw_top(){ fill_rect(0,0,width,30,0x04102E); draw_text(10,8,"DharaOS 2.0 - Mouse + Type + Drag",0xFFFFFF,1); }
@@ -477,6 +514,18 @@ char scancode_to_char(uint8_t sc, int shift){
   if(sc==0x39) return ' ';
   if(sc==0x0E) return '\b';
   if(sc==0x1C) return '\n';
+  if(sc==0x34) return '.';
+  if(sc==0x33) return ',';
+  if(sc==0x35) return '/';
+  if(sc==0x0C) return '-';
+  if(sc==0x0D) return '=';
+  if(sc==0x27) return ';';
+  if(sc==0x34) return '.';
+  if(sc==0x33) return ',';
+  if(sc==0x35) return '/';
+  if(sc==0x0C) return '-';
+  if(sc==0x0D) return '=';
+  if(sc==0x27) return ';';
   const char *map="1234567890";
   if(sc>=0x02 && sc<=0x0B) return map[sc-0x02];
   const char *letters="qwertyuiopasdfghjklzxcvbnm";
@@ -552,6 +601,7 @@ void kmain(multiboot_info_t *mbi){ cpu_init(); mem_init(mbi->mem_upper); disk_in
               else if(inside(mouse_x,mouse_y,40,160,64,64)) open_app(2);
               else if(inside(mouse_x,mouse_y,40,280,64,64)) open_app(3);
               else if(inside(mouse_x,mouse_y,40,400,64,64)) open_app(4);
+              else if(inside(mouse_x,mouse_y,40,520,64,64)){ open_app(5); typing_in=3; }
               else { restore_cursor_area(old_cursor_x, old_cursor_y); old_cursor_x=mouse_x; old_cursor_y=mouse_y; draw_cursor(); }
             }
           } else if(!left && prev_left){
@@ -570,10 +620,13 @@ void kmain(multiboot_info_t *mbi){ cpu_init(); mem_init(mbi->mem_upper); disk_in
           char c=scancode_to_char(sc, shift);
           if(c=='\b'){
             if(typing_in==1 && notes_len>0){ notes_len--; notes_buf[notes_len]=0; draw_full_scene(); } // full only on app open/close
-            if(typing_in==2 && url_len>0){ url_len--; url_buf[url_len]=0; draw_full_scene(); } // full only on app open/close
+            if(typing_in==2 && url_len>0){ url_len--; url_buf[url_len]=0; draw_full_scene(); }
+            if(typing_in==3 && term_len>0){ term_len--; term_buf[term_len]=0; draw_full_scene(); } // full only on app open/close
           } else if(c && typing_in==1 && notes_len<500){ notes_buf[notes_len++]=c; notes_buf[notes_len]=0; draw_full_scene(); } // full only on app open/close
+          else if(c=='\n' && typing_in==3){ term_exec(); draw_full_scene(); }
           else if(c=='\n' && typing_in==2){ net_fetch_example(); draw_full_scene(); }
-          else if(c && typing_in==2 && url_len<60){ url_buf[url_len++]=c; url_buf[url_len]=0; draw_full_scene(); } // full only on app open/close
+          else if(c && typing_in==2 && url_len<60){ url_buf[url_len++]=c; url_buf[url_len]=0; draw_full_scene(); }
+          else if(c && c!=10 && typing_in==3 && term_len<60){ term_buf[term_len++]=c; term_buf[term_len]=0; draw_full_scene(); } // full only on app open/close
         }
       }
     }
