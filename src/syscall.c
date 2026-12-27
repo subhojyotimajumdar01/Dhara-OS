@@ -2,6 +2,7 @@
 #include "cpu.h"
 #include "process.h"
 #include "scheduler.h"
+char user_msg[64];
 int syscall_handler(int n,int a,int b,int c){
  (void)a;(void)b;(void)c;
  switch(n){
@@ -9,6 +10,10 @@ int syscall_handler(int n,int a,int b,int c){
   case SYS_GETPID:{struct task *t=process_current();return t?t->pid:-1;}
   case SYS_TICKS:return timer_ticks();
   case SYS_TASKCOUNT:return sched_task_count();
+  case SYS_WRITE:{
+   if(a<0x08000000||a>=0x08400000||b<0||b>63)return -1;
+   for(int i=0;i<b;i++)user_msg[i]=((char*)a)[i];
+   user_msg[b]=0;return b;}
   case SYS_EXIT:user_exit();return 0;
   default:return -1;
  }

@@ -1,4 +1,5 @@
 #include "cpu.h"
+#include "user_bin.h"
 static inline void outb_(uint16_t p,uint8_t v){__asm__ volatile("outb %0,%1"::"a"(v),"Nd"(p));}
 static inline uint8_t inb_(uint16_t p){uint8_t r;__asm__ volatile("inb %1,%0":"=a"(r):"Nd"(p));return r;}
 static inline void io_wait(void){outb_(0x80,0);}
@@ -88,8 +89,7 @@ void user_exit(void){
  __asm__ volatile("mov $0x10,%%ax\n mov %%ax,%%ds\n mov %%ax,%%es\n mov %%ax,%%fs\n mov %%ax,%%gs\n mov k_esp,%%esp\n pop %%ebp\n pop %%edi\n pop %%esi\n pop %%ebx\n mov k_ebp,%%ebp\n mov 0x08000100,%%eax\n sti\n jmp *k_eip":::"memory");
 }
 int user_test(void){
- static const uint8_t prog[]={0xB8,2,0,0,0,0xCD,0x80,0xA3,0x00,0x01,0x00,0x08,0xB8,4,0,0,0,0xCD,0x80,0xEB,0xFE};
- for(unsigned i=0;i<sizeof(prog);i++)((uint8_t*)0x08000000)[i]=prog[i];
+ for(unsigned i=0;i<user_bin_len;i++)((uint8_t*)0x08000000)[i]=user_bin[i];
  tss.ss0=0x10;tss.iomap=sizeof(tss);
  gdt_set(5,(uint32_t)&tss,sizeof(tss)-1,0x89,0x00);
  gp.limit=sizeof(gdt)-1;

@@ -1,5 +1,9 @@
 #!/bin/bash
 set -e
+gcc -m32 -ffreestanding -nostdlib -fno-pic -fno-stack-protector -O2 -c user/user.c -o user/user.o
+ld -m elf_i386 -T user/link.ld --oformat binary user/user.o -o user/user.bin
+xxd -i -n user_bin user/user.bin > src/user_bin.h
+
 nasm -f elf32 boot/boot.asm -o boot.o
 gcc -m32 -ffreestanding -fno-pie -fno-stack-protector -c src/kernel.c -o kernel.o
 gcc -m32 -ffreestanding -fno-pie -fno-stack-protector -c src/net.c -o net.o
