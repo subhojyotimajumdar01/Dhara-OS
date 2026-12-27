@@ -1,0 +1,12 @@
+#!/bin/bash
+set -e
+nasm -f elf32 boot/boot.asm -o boot.o
+gcc -m32 -ffreestanding -fno-pie -fno-stack-protector -c src/kernel.c -o kernel.o
+gcc -m32 -ffreestanding -fno-pie -fno-stack-protector -c src/net.c -o net.o
+for f in wall font widths digits logo icons; do
+  (cd assets && objcopy -I binary -O elf32-i386 -B i386 $f.raw ../$f.o)
+done
+ld -m elf_i386 -T boot/linker.ld -o dharaos.bin boot.o kernel.o net.o wall.o font.o widths.o digits.o logo.o icons.o
+cp dharaos.bin isodir/boot/
+grub-mkrescue -o dharaos.iso isodir 2>/dev/null
+echo "build ok: dharaos.iso"

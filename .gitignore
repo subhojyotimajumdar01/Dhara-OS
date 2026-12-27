@@ -1,0 +1,7 @@
+*.o
+*.bin
+*.iso
+*.qcow2
+*.bak
+__pycache__/
+isodir/boot/dharaos.bin
