@@ -4,5 +4,5 @@ SECTIONS {
   .text : { *(.multiboot) *(.text) }
   .rodata : { *(.rodata) }
   .data : { *(.data) }
-  .bss : { *(.bss) }
+  .bss : { *(.bss) } _kernel_end = .;
 }
