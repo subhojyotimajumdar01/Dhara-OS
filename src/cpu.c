@@ -75,7 +75,7 @@ void cpu_init(void){gdt_init();idt_init();timer_init();__asm__ volatile("sti");}
 void idt_set_user(int i,uint32_t base){idt_set(i,base);idt[i].flags=0xEE;}
 struct tss{uint32_t prev,esp0,ss0,esp1,ss1,esp2,ss2,cr3,eip,eflags,eax,ecx,edx,ebx,esp,ebp,esi,edi,es,cs,ss,ds,fs,gs,ldt;uint16_t trap,iomap;}__attribute__((packed));
 static struct tss tss;
-uint32_t k_esp;
+uint32_t k_esp,k_ebp,k_eip;
 static uint8_t user_stack[8192] __attribute__((aligned(16)));
 volatile uint32_t user_result;
 static void user_prog(void){
@@ -85,21 +85,23 @@ static void user_prog(void){
  for(;;){}
 }
 void user_exit(void){
- __asm__ volatile("mov $0x10,%%ax\n mov %%ax,%%ds\n mov %%ax,%%es\n mov %%ax,%%fs\n mov %%ax,%%gs\n mov k_esp,%%esp\n pop %%ebp\n pop %%edi\n pop %%esi\n pop %%ebx\n pop %%ebp\n sti\n ret":::"eax","memory");
+ __asm__ volatile("mov $0x10,%%ax\n mov %%ax,%%ds\n mov %%ax,%%es\n mov %%ax,%%fs\n mov %%ax,%%gs\n mov k_esp,%%esp\n pop %%ebp\n pop %%edi\n pop %%esi\n pop %%ebx\n mov k_ebp,%%ebp\n mov 0x08000100,%%eax\n sti\n jmp *k_eip":::"memory");
 }
 int user_test(void){
+ static const uint8_t prog[]={0xB8,2,0,0,0,0xCD,0x80,0xA3,0x00,0x01,0x00,0x08,0xB8,4,0,0,0,0xCD,0x80,0xEB,0xFE};
+ for(unsigned i=0;i<sizeof(prog);i++)((uint8_t*)0x08000000)[i]=prog[i];
  tss.ss0=0x10;tss.iomap=sizeof(tss);
  gdt_set(5,(uint32_t)&tss,sizeof(tss)-1,0x89,0x00);
  gp.limit=sizeof(gdt)-1;
  __asm__ volatile("lgdt %0"::"m"(gp));
  __asm__ volatile("mov $0x28,%%ax\n ltr %%ax":::"eax");
  __asm__ volatile(
-  "push %%ebx\n push %%esi\n push %%edi\n push %%ebp\n"
+  "mov (%%ebp),%%eax\n mov %%eax,k_ebp\n mov 4(%%ebp),%%eax\n mov %%eax,k_eip\n push %%ebx\n push %%esi\n push %%edi\n push %%ebp\n"
   "mov %%esp,k_esp\n"
   "mov %%esp,%0\n"
   "push $0x23\n push %1\n push $0x202\n push $0x1B\n push %2\n"
   "mov $0x23,%%ax\n mov %%ax,%%ds\n mov %%ax,%%es\n mov %%ax,%%fs\n mov %%ax,%%gs\n"
   "iret\n"
-  :"=m"(tss.esp0):"r"((uint32_t)(user_stack+sizeof(user_stack))),"r"((uint32_t)user_prog):"eax","memory");
- return user_result;
+  :"=m"(tss.esp0):"r"(0x08002000),"r"(0x08000000):"eax","memory");
+ return *(volatile uint32_t*)0x08000100;
 }

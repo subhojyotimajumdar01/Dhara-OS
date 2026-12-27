@@ -33,6 +33,7 @@ int win_x, win_y; int dragging=0; int drag_dx=0, drag_dy=0;
 char notes_buf[512]; int notes_len=0;
 char url_buf[64]; int url_len=0; int typing_in=0;
 int bg_counter=0;
+int boot_user_result=-1;
 char term_buf[64]; int term_len=0; char term_out[12][64]; int term_lines=0; // 0=none, 1=notes, 2=url
 int hover_icon=0;
 int win_anim=10;
@@ -539,7 +540,7 @@ char scancode_to_char(uint8_t sc, int shift){
   for(int i=0;i<26;i++) if(sc==codes[i]){ char c=letters[i]; if(shift && c>='a' && c<='z') c-=32; return c; }
   return 0;
 }
-void kmain(multiboot_info_t *mbi){ cpu_init(); mem_init(mbi->mem_upper); paging_init(); disk_init(); fs_init(); sched_init(); syscall_init(); security_init(); process_create("counter",bg_task);
+void kmain(multiboot_info_t *mbi){ cpu_init(); mem_init(mbi->mem_upper); paging_init(); disk_init(); fs_init(); sched_init(); syscall_init(); boot_user_result=user_test(); security_init(); process_create("counter",bg_task);
   fb=(uint32_t*)(uintptr_t)mbi->framebuffer_addr; pitch=mbi->framebuffer_pitch; width=mbi->framebuffer_width; height=mbi->framebuffer_height;
   real_fb=fb; real_pitch=pitch;
   mouse_x=width/2; mouse_y=height/2; win_x=width/2-250; win_y=height/2-170;
