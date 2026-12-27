@@ -273,7 +273,7 @@ void term_exec(void){
   else if(!strcmp(c,"whoami")) term_print(security_uid()<0?"not logged in":(security_uid()==0?"admin":"guest"));
   else if(!strcmp(c,"login")) term_print(security_login("admin","dhara")==0?"logged in as admin":"login failed");
   else if(!strcmp(c,"count")){ char b[64]; strcpy(b,"counter "); itoa(bg_counter,b+8,10); term_print(b); }
-  else if(!strcmp(c,"user")){ char b[64]; strcpy(b,"ring3 ticks "); itoa(user_test(),b+12,10); term_print(b); term_print(user_msg); }
+  else if(!strncmp(c,"user",4)){ char b[64]; strcpy(b,"ring3 ticks "); itoa(user_test(c[4]==32?c+5:"hello.txt"),b+12,10); term_print(b); term_print(user_msg); }
   else if(!strcmp(c,"clear")) term_lines=0;
   else if(c[0]) term_print("unknown command, type help");
   term_len=0; term_buf[0]=0;
@@ -540,7 +540,8 @@ char scancode_to_char(uint8_t sc, int shift){
   for(int i=0;i<26;i++) if(sc==codes[i]){ char c=letters[i]; if(shift && c>='a' && c<='z') c-=32; return c; }
   return 0;
 }
-void kmain(multiboot_info_t *mbi){ cpu_init(); mem_init(mbi->mem_upper); paging_init(); disk_init(); fs_init(); sched_init(); syscall_init(); boot_user_result=user_test(); security_init(); process_create("counter",bg_task);
+void ring3_task(void){for(;;){boot_user_result=user_test("hello.txt");for(volatile int i=0;i<8000000;i++);}}
+void kmain(multiboot_info_t *mbi){ cpu_init(); mem_init(mbi->mem_upper); paging_init(); disk_init(); fs_init(); sched_init(); syscall_init(); security_init(); process_create("counter",bg_task); process_create("ring3",ring3_task);
   fb=(uint32_t*)(uintptr_t)mbi->framebuffer_addr; pitch=mbi->framebuffer_pitch; width=mbi->framebuffer_width; height=mbi->framebuffer_height;
   real_fb=fb; real_pitch=pitch;
   mouse_x=width/2; mouse_y=height/2; win_x=width/2-250; win_y=height/2-170;

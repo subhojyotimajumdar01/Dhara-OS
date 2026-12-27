@@ -1,8 +1,9 @@
 #!/bin/bash
 set -e
 gcc -m32 -ffreestanding -nostdlib -fno-pic -fno-stack-protector -O2 -c user/user.c -o user/user.o
-ld -m elf_i386 -T user/link.ld --oformat binary user/user.o -o user/user.bin
-xxd -i -n user_bin user/user.bin > src/user_bin.h
+gcc -m32 -ffreestanding -nostdlib -fno-pic -fno-stack-protector -O2 -c user/libdhara.c -o user/libdhara.o
+ld -m elf_i386 -T user/link.ld user/user.o user/libdhara.o -o user/user.elf
+dd if=user/user.elf of=disk.img bs=512 seek=100000 conv=notrunc status=none
 
 nasm -f elf32 boot/boot.asm -o boot.o
 gcc -m32 -ffreestanding -fno-pie -fno-stack-protector -c src/kernel.c -o kernel.o

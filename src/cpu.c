@@ -1,5 +1,4 @@
 #include "cpu.h"
-#include "user_bin.h"
 static inline void outb_(uint16_t p,uint8_t v){__asm__ volatile("outb %0,%1"::"a"(v),"Nd"(p));}
 static inline uint8_t inb_(uint16_t p){uint8_t r;__asm__ volatile("inb %1,%0":"=a"(r):"Nd"(p));return r;}
 static inline void io_wait(void){outb_(0x80,0);}
@@ -86,10 +85,39 @@ static void user_prog(void){
  for(;;){}
 }
 void user_exit(void){
- __asm__ volatile("mov $0x10,%%ax\n mov %%ax,%%ds\n mov %%ax,%%es\n mov %%ax,%%fs\n mov %%ax,%%gs\n mov k_esp,%%esp\n pop %%ebp\n pop %%edi\n pop %%esi\n pop %%ebx\n mov k_ebp,%%ebp\n mov 0x08000100,%%eax\n sti\n jmp *k_eip":::"memory");
+ __asm__ volatile("mov $0x10,%%ax\n mov %%ax,%%ds\n mov %%ax,%%es\n mov %%ax,%%fs\n mov %%ax,%%gs\n mov k_esp,%%esp\n pop %%ebp\n pop %%edi\n pop %%esi\n pop %%ebx\n mov k_ebp,%%ebp\n mov 0x08001FF0,%%eax\n sti\n jmp *k_eip":::"memory");
 }
-int user_test(void){
- for(unsigned i=0;i<user_bin_len;i++)((uint8_t*)0x08000000)[i]=user_bin[i];
+
+int disk_read(unsigned int lba,unsigned char count,void *buf);
+static uint8_t elf_buf[65536];
+static uint32_t user_entry=0x08000000;
+static void poutb(uint16_t p,uint8_t v){__asm__ volatile("outb %0,%1"::"a"(v),"Nd"(p));}
+static uint8_t pinb(uint16_t p){uint8_t v;__asm__ volatile("inb %1,%0":"=a"(v):"Nd"(p));return v;}
+static uint16_t pinw(uint16_t p){uint16_t v;__asm__ volatile("inw %1,%0":"=a"(v):"Nd"(p));return v;}
+static int elf_load_disk(void){
+ for(int sec=0;sec<32;sec++)if(disk_read(100000+sec,1,elf_buf+sec*512)<0)return -10;
+ if(elf_buf[0]!=0x7F||elf_buf[1]!='E'||elf_buf[2]!='L'||elf_buf[3]!='F')return -11;
+ user_entry=*(uint32_t*)(elf_buf+24);
+ uint32_t phoff=*(uint32_t*)(elf_buf+28);
+ uint16_t phentsize=*(uint16_t*)(elf_buf+42);
+ uint16_t phnum=*(uint16_t*)(elf_buf+44);
+ for(int i=0;i<phnum;i++){
+  uint8_t *ph=elf_buf+phoff+i*phentsize;
+  if(*(uint32_t*)ph!=1)continue;
+  uint32_t off=*(uint32_t*)(ph+4),va=*(uint32_t*)(ph+8);
+  uint32_t fsz=*(uint32_t*)(ph+16),msz=*(uint32_t*)(ph+20);
+  if(va<0x08000000||va+msz>0x08400000)return -12;
+  for(uint32_t j=0;j<msz;j++)((uint8_t*)va)[j]=j<fsz?elf_buf[off+j]:0;
+ }
+ return 0;
+}
+extern char user_msg[256];
+void heap_reset(void);
+int user_test(const char *arg){
+ user_msg[0]=0;heap_reset();
+ {const char *a=arg?arg:"";int i=0;while(i<63&&a[i]){((char*)0x08001F00)[i]=a[i];i++;}((char*)0x08001F00)[i]=0;
+  *(uint32_t*)0x08001FF8=0;*(uint32_t*)0x08001FFC=0x08001F00;}
+ int e=elf_load_disk(); if(e<0)return e;
  tss.ss0=0x10;tss.iomap=sizeof(tss);
  gdt_set(5,(uint32_t)&tss,sizeof(tss)-1,0x89,0x00);
  gp.limit=sizeof(gdt)-1;
@@ -102,6 +130,6 @@ int user_test(void){
   "push $0x23\n push %1\n push $0x202\n push $0x1B\n push %2\n"
   "mov $0x23,%%ax\n mov %%ax,%%ds\n mov %%ax,%%es\n mov %%ax,%%fs\n mov %%ax,%%gs\n"
   "iret\n"
-  :"=m"(tss.esp0):"r"(0x08002000),"r"(0x08000000):"eax","memory");
- return *(volatile uint32_t*)0x08000100;
+  :"=m"(tss.esp0):"r"(0x08001FF8),"r"(0x08000000):"eax","memory");
+ return *(volatile uint32_t*)0x08001FF0;
 }

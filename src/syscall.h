@@ -10,3 +10,4 @@ void syscall_init(void);
 static inline int syscall0(int n){
  int r;__asm__ volatile("int $0x80":"=a"(r):"a"(n));return r;
 }
+#define SYS_SLEEP 6

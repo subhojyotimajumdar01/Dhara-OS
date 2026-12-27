@@ -6,3 +6,9 @@
 __pycache__/
 isodir/boot/dharaos.bin
 disk.img
+disk.img
+*.iso
+*.bin
+*.o
+*.elf
+isodir/
