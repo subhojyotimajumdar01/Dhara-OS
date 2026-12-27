@@ -32,6 +32,7 @@ int mouse_x, mouse_y; int app_open=0; int start_open=0;
 int win_x, win_y; int dragging=0; int drag_dx=0, drag_dy=0;
 char notes_buf[512]; int notes_len=0;
 char url_buf[64]; int url_len=0; int typing_in=0;
+int bg_counter=0;
 char term_buf[64]; int term_len=0; char term_out[12][64]; int term_lines=0; // 0=none, 1=notes, 2=url
 int hover_icon=0;
 int win_anim=10;
@@ -243,6 +244,9 @@ void draw_start_menu(){
   draw_text(mx+15,my+140,"Shutdown",0xFF0000,1);
 }
 
+void bg_task(void){
+  for(;;){ bg_counter++; sched_yield(); }
+}
 void term_print(const char *t){
   if(term_lines>=12){ for(int i=1;i<12;i++) strcpy(term_out[i-1],term_out[i]); term_lines=11; }
   strncpy(term_out[term_lines],t,63); term_out[term_lines][63]=0; term_lines++;
@@ -267,6 +271,7 @@ void term_exec(void){
   else if(!strcmp(c,"ticks")){ char b[64]; strcpy(b,"ticks "); itoa(syscall0(SYS_TICKS),b+6,10); term_print(b); }
   else if(!strcmp(c,"whoami")) term_print(security_uid()<0?"not logged in":(security_uid()==0?"admin":"guest"));
   else if(!strcmp(c,"login")) term_print(security_login("admin","dhara")==0?"logged in as admin":"login failed");
+  else if(!strcmp(c,"count")){ char b[64]; strcpy(b,"counter "); itoa(bg_counter,b+8,10); term_print(b); }
   else if(!strcmp(c,"clear")) term_lines=0;
   else if(c[0]) term_print("unknown command, type help");
   term_len=0; term_buf[0]=0;
@@ -533,7 +538,7 @@ char scancode_to_char(uint8_t sc, int shift){
   for(int i=0;i<26;i++) if(sc==codes[i]){ char c=letters[i]; if(shift && c>='a' && c<='z') c-=32; return c; }
   return 0;
 }
-void kmain(multiboot_info_t *mbi){ cpu_init(); mem_init(mbi->mem_upper); disk_init(); fs_init(); sched_init(); syscall_init(); security_init();
+void kmain(multiboot_info_t *mbi){ cpu_init(); mem_init(mbi->mem_upper); disk_init(); fs_init(); sched_init(); syscall_init(); security_init(); process_create("counter",bg_task);
   fb=(uint32_t*)(uintptr_t)mbi->framebuffer_addr; pitch=mbi->framebuffer_pitch; width=mbi->framebuffer_width; height=mbi->framebuffer_height;
   real_fb=fb; real_pitch=pitch;
   mouse_x=width/2; mouse_y=height/2; win_x=width/2-250; win_y=height/2-170;
