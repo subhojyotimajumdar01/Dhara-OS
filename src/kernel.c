@@ -1,3 +1,7 @@
+#include "syscall.h"
+#include "security.h"
+#include "scheduler.h"
+#include "process.h"
 #include "fs.h"
 #include "fs.h"
 #include "memory.h"
@@ -480,7 +484,7 @@ char scancode_to_char(uint8_t sc, int shift){
   for(int i=0;i<26;i++) if(sc==codes[i]){ char c=letters[i]; if(shift && c>='a' && c<='z') c-=32; return c; }
   return 0;
 }
-void kmain(multiboot_info_t *mbi){ cpu_init(); mem_init(mbi->mem_upper); disk_init(); fs_init();
+void kmain(multiboot_info_t *mbi){ cpu_init(); mem_init(mbi->mem_upper); disk_init(); fs_init(); sched_init(); syscall_init(); security_init();
   fb=(uint32_t*)(uintptr_t)mbi->framebuffer_addr; pitch=mbi->framebuffer_pitch; width=mbi->framebuffer_width; height=mbi->framebuffer_height;
   real_fb=fb; real_pitch=pitch;
   mouse_x=width/2; mouse_y=height/2; win_x=width/2-250; win_y=height/2-170;

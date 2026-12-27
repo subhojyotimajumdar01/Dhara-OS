@@ -8,10 +8,15 @@ nasm -f elf32 src/interrupts.asm -o interrupts.o
 gcc -m32 -ffreestanding -fno-pie -fno-stack-protector -c src/memory.c -o memory.o
 gcc -m32 -ffreestanding -fno-pie -fno-stack-protector -c src/disk.c -o disk.o
 gcc -m32 -ffreestanding -fno-pie -fno-stack-protector -c src/fs.c -o fs.o
+gcc -m32 -ffreestanding -fno-pie -fno-stack-protector -c src/libc.c -o libc.o
+gcc -m32 -ffreestanding -fno-pie -fno-stack-protector -c src/process.c -o process.o
+gcc -m32 -ffreestanding -fno-pie -fno-stack-protector -c src/scheduler.c -o scheduler.o
+gcc -m32 -ffreestanding -fno-pie -fno-stack-protector -c src/syscall.c -o syscall.o
+gcc -m32 -ffreestanding -fno-pie -fno-stack-protector -c src/security.c -o security.o
 for f in wall font widths digits logo icons; do
   (cd assets && objcopy -I binary -O elf32-i386 -B i386 $f.raw ../$f.o)
 done
-ld -m elf_i386 -T boot/linker.ld -o dharaos.bin boot.o kernel.o net.o cpu.o interrupts.o memory.o disk.o fs.o wall.o font.o widths.o digits.o logo.o icons.o
+ld -m elf_i386 -T boot/linker.ld -o dharaos.bin boot.o kernel.o net.o cpu.o interrupts.o memory.o disk.o fs.o libc.o process.o scheduler.o syscall.o security.o wall.o font.o widths.o digits.o logo.o icons.o
 cp dharaos.bin isodir/boot/
 grub-mkrescue -o dharaos.iso isodir 2>/dev/null
 echo "build ok: dharaos.iso"

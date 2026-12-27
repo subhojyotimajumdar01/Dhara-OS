@@ -34,7 +34,7 @@ extern void isr16(void),isr17(void),isr18(void),isr19(void),isr20(void),isr21(vo
 extern void isr24(void),isr25(void),isr26(void),isr27(void),isr28(void),isr29(void),isr30(void),isr31(void);
 extern void irq0(void),irq1(void),irq2(void),irq3(void),irq4(void),irq5(void),irq6(void),irq7(void);
 extern void irq8(void),irq9(void),irq10(void),irq11(void),irq12(void),irq13(void),irq14(void),irq15(void);
-static void idt_set(int i,uint32_t base){
+void idt_set(int i,uint32_t base){
  idt[i].base_low=base&0xFFFF;idt[i].base_high=(base>>16)&0xFFFF;
  idt[i].sel=0x08;idt[i].always0=0;idt[i].flags=0x8E;
 }
