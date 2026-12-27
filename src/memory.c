@@ -61,3 +61,17 @@ void kfree(void *ptr){
  for(struct block *c=heap_head;c&&c->next;c=c->next)
   if(c->free&&c->next->free){c->size+=sizeof(struct block)+c->next->size;c->next=c->next->next;}
 }
+static uint32_t page_dir[1024] __attribute__((aligned(4096)));
+void paging_init(void){
+ for(int i=0;i<1024;i++)
+  page_dir[i]=(i*0x400000)|0x83;
+ uint32_t cr4;
+ __asm__ volatile("mov %%cr4,%0":"=r"(cr4));
+ cr4|=0x10;
+ __asm__ volatile("mov %0,%%cr4"::"r"(cr4));
+ __asm__ volatile("mov %0,%%cr3"::"r"((uint32_t)page_dir));
+ uint32_t cr0;
+ __asm__ volatile("mov %%cr0,%0":"=r"(cr0));
+ cr0|=0x80000000;
+ __asm__ volatile("mov %0,%%cr0"::"r"(cr0));
+}
