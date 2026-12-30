@@ -1,14 +1,6 @@
-*.o
+﻿*.o
 *.bin
 *.iso
-*.qcow2
-*.bak
-__pycache__/
+*.img
+user/*.elf
 isodir/boot/dharaos.bin
-disk.img
-disk.img
-*.iso
-*.bin
-*.o
-*.elf
-isodir/

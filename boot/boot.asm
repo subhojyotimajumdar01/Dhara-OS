@@ -10,7 +10,6 @@ dd 0
 dd 0
 dd 0
 dd 0
-dd 0
 dd 1920
 dd 1080
 dd 32
@@ -22,7 +21,10 @@ _start:
   mov esp, stack_top
   push ebx
   call kmain
+.hang:
   hlt
+  jmp .hang
 section .bss
+align 16
 resb 16384
 stack_top:
